@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Secrets
+.env
+
+# Data (raw is never committed; processed clean file is allowed per D8)
+data/raw/*
+!data/raw/README.md
+
+# Node
+node_modules/
+frontend/dist/
