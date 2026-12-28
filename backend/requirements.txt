@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+pandas
+numpy
+scikit-learn
+joblib
+python-dotenv
+langchain
+langchain-community
+langchain-text-splitters
+faiss-cpu
+fastembed
+google-genai
+httpx
