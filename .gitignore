@@ -21,3 +21,4 @@ frontend/dist/
 __pycache__/
 *.db
 data/processed/*.csv
+data/processed/*.db
