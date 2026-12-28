@@ -1,0 +1,8 @@
+-r requirements.txt
+pytest
+matplotlib
+seaborn
+jupyter
+ipykernel
+openpyxl
+tabulate
