@@ -1,0 +1,24 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import settings
+from app.db import query
+
+app = FastAPI(title="StockPulse Lite API")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/health")
+def health():
+    row = query(
+        "SELECT MIN(invoice_date_only) AS date_from, "
+        "MAX(invoice_date_only) AS date_to, COUNT(*) AS rows "
+        "FROM transactions"
+    )[0]
+    return {"status": "ok", **row}
