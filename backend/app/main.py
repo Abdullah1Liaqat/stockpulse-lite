@@ -4,8 +4,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.db import query
 from app.routers import kpis, trends, products, countries, customers, returns
+from contextlib import asynccontextmanager
 
-app = FastAPI(title="StockPulse Lite API")
+from app.services.aggregates import load_monthly
+
+@asynccontextmanager
+async def lifespan(app):
+    load_monthly()
+    yield
+
+
+app = FastAPI(title="StockPulse Lite API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
