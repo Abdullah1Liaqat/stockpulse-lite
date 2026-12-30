@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.db import query
-from app.routers import kpis, trends
+from app.routers import kpis, trends, products
 
 app = FastAPI(title="StockPulse Lite API")
 
@@ -15,6 +15,7 @@ app.add_middleware(
 )
 app.include_router(kpis.router)
 app.include_router(trends.router)
+app.include_router(products.router)
 
 @app.get("/health")
 def health():
