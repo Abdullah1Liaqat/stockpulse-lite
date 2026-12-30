@@ -1,0 +1,67 @@
+{
+  "target": "next-month gross revenue per product, top 100 products by gross revenue",
+  "train_target_months": [
+    "2010-01",
+    "2011-08"
+  ],
+  "test_target_months": [
+    "2011-09",
+    "2011-10",
+    "2011-11"
+  ],
+  "n_train_rows": 1802,
+  "n_test_rows": 300,
+  "features": [
+    "rev_lag1",
+    "rev_lag2",
+    "rev_lag3",
+    "rev_roll_mean3",
+    "units_lag1",
+    "avg_price_lag1",
+    "months_since_first_sale",
+    "is_q4",
+    "month_number"
+  ],
+  "numeric_features": [
+    "rev_lag1",
+    "rev_lag2",
+    "rev_lag3",
+    "rev_roll_mean3",
+    "units_lag1",
+    "avg_price_lag1",
+    "months_since_first_sale",
+    "is_q4"
+  ],
+  "categorical_features": [
+    "month_number"
+  ],
+  "results": [
+    {
+      "model": "Naive (last month)",
+      "MAE": 1511.3,
+      "RMSE": 2710.09,
+      "R2": 0.38
+    },
+    {
+      "model": "Mean of last 3 months",
+      "MAE": 1527.73,
+      "RMSE": 3134.63,
+      "R2": 0.17
+    },
+    {
+      "model": "Linear regression",
+      "MAE": 1629.12,
+      "RMSE": 2832.1,
+      "R2": 0.33
+    },
+    {
+      "model": "Random forest (comparison only)",
+      "MAE": 1500.02,
+      "RMSE": 2727.82,
+      "R2": 0.38
+    }
+  ],
+  "pct_products_linear_beats_naive": 41.0,
+  "pct_products_random_forest_beats_naive": 54.0,
+  "limitation": "Linear regression did not beat the naive last-month baseline on the test months."
+}
