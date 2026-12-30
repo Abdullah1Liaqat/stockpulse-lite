@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.db import query
-from app.routers import kpis, trends, products, countries, customers, returns, watchlist, export, transactions,model, predict
+from app.routers import kpis, trends, products, countries, customers, returns, watchlist, export, transactions,model, predict, assistant
 from contextlib import asynccontextmanager
 
 from app.services.aggregates import load_monthly
@@ -33,6 +33,7 @@ app.include_router(export.router)
 app.include_router(transactions.router)
 app.include_router(model.router)
 app.include_router(predict.router)
+app.include_router(assistant.router)
 
 @app.get("/health")
 def health():
