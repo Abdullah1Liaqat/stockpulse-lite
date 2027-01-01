@@ -1,0 +1,120 @@
+import useFetch from '../hooks/useFetch'
+import Loading from '../components/Loading'
+import ErrorBox from '../components/ErrorBox'
+import Card from '../components/Card'
+import {
+    LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, Legend,
+    CartesianGrid, ResponsiveContainer,
+} from 'recharts'
+
+const money = (n) =>
+    Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+function Section({ title, state, finding, children }) {
+    return (
+        <Card title={title}>
+            {state.loading && <Loading />}
+            {state.error && <ErrorBox message={state.error} />}
+            {state.data && state.data.data_status === 'insufficient' && (
+                <ErrorBox message="Not enough data for this chart." />
+            )}
+            {state.data && state.data.data_status !== 'insufficient' && (
+                <>
+                    <div style={{ width: '100%', height: 300 }}>
+                        <ResponsiveContainer>{children}</ResponsiveContainer>
+                    </div>
+                    <p className="text-sm text-gray-700 mt-3">{finding(state.data)}</p>
+                </>
+            )}
+        </Card>
+    )
+}
+
+export default function Insights() {
+    const trend = useFetch('/trends/monthly')
+    const top = useFetch('/products/top?n=100&date_to=2011-11-30')
+
+    const topChart = top.data
+        ? { ...top, data: { ...top.data, products: top.data.products.slice(0, 15) } }
+        : top
+
+    const pareto = top.data
+        ? {
+            ...top,
+            data: {
+                ...top.data,
+                points: top.data.products.map((p, i, arr) => ({
+                    rank: i + 1,
+                    cumulative: arr.slice(0, i + 1).reduce((s, x) => s + x.share, 0) * 100,
+                })),
+            },
+        }
+        : top
+
+    return (
+        <div>
+            <h1 className="text-2xl font-bold mb-4">EDA and Insights</h1>
+
+            <Section
+                title="Monthly gross and net revenue"
+                state={trend}
+                finding={(d) => {
+                    const best = d.months.reduce((a, b) => (b.gross_revenue > a.gross_revenue ? b : a))
+                    const worst = d.months.reduce((a, b) => (b.gross_revenue < a.gross_revenue ? b : a))
+                    return `Revenue peaks in ${best.year_month} (£${money(best.gross_revenue)} gross) and is lowest in ${worst.year_month} (£${money(worst.gross_revenue)}). December 2011 is excluded because the data ends on 9 December.`
+                }}
+            >
+                {trend.data && (
+                    <LineChart data={trend.data.months}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="year_month" tick={{ fontSize: 10 }} />
+                        <YAxis tickFormatter={(v) => (v / 1000000).toFixed(1) + 'M'} />
+                        <Tooltip formatter={(v) => '£' + money(v)} />
+                        <Legend />
+                        <Line type="monotone" dataKey="gross_revenue" name="Gross" stroke="#2563eb" dot={false} />
+                        <Line type="monotone" dataKey="net_revenue" name="Net" stroke="#16a34a" dot={false} />
+                    </LineChart>
+                )}
+            </Section>
+
+            <Section
+                title="Top 15 products by revenue"
+                state={topChart}
+                finding={(d) => {
+                    const p = d.products[0]
+                    const s15 = d.products.reduce((s, x) => s + x.share, 0) * 100
+                    return `${p.description} leads with £${money(p.revenue)}. The top 15 products together hold ${s15.toFixed(1)}% of revenue.`
+                }}
+            >
+                {topChart.data && (
+                    <BarChart data={topChart.data.products} layout="vertical" margin={{ left: 20 }}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis type="number" tickFormatter={(v) => (v / 1000).toFixed(0) + 'k'} />
+                        <YAxis type="category" dataKey="stock_code" width={70} tick={{ fontSize: 10 }} />
+                        <Tooltip formatter={(v) => '£' + money(v)} />
+                        <Bar dataKey="revenue" fill="#2563eb" />
+                    </BarChart>
+                )}
+            </Section>
+
+            <Section
+                title="Revenue concentration (top 100 products)"
+                state={pareto}
+                finding={(d) => {
+                    const at = (n) => d.points[n - 1].cumulative.toFixed(1)
+                    return `The top 10 products hold ${at(10)}% of revenue and the top 100 hold ${at(100)}%. Revenue is spread widely: no single product exceeds a few percent.`
+                }}
+            >
+                {pareto.data && (
+                    <LineChart data={pareto.data.points}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="rank" label={{ value: 'Product rank', position: 'insideBottom', offset: -2 }} />
+                        <YAxis tickFormatter={(v) => v + '%'} />
+                        <Tooltip formatter={(v) => Number(v).toFixed(1) + '%'} />
+                        <Line type="monotone" dataKey="cumulative" stroke="#dc2626" dot={false} />
+                    </LineChart>
+                )}
+            </Section>
+        </div>
+    )
+}

@@ -3,11 +3,9 @@ import Layout from './components/Layout'
 import Placeholder from './components/Placeholder'
 import Overview from './pages/Overview'
 import Explore from './pages/Explore'
+import Insights from './pages/Insights'
 
-const pages = [
-  ['/', 'Overview'],
-  ['/explore', 'Explore Data'],
-  ['/insights', 'EDA and Insights'],
+const placeholders = [
   ['/products', 'Products'],
   ['/watchlist', 'Watchlist and Report'],
   ['/predictions', 'Predictions'],
@@ -22,11 +20,10 @@ export default function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<Overview />} />
           <Route path="/explore" element={<Explore />} />
-          {pages
-            .filter(([p]) => p !== '/' && p !== '/explore')
-            .map(([path, title]) => (
-              <Route key={path} path={path} element={<Placeholder title={title} />} />
-            ))}
+          <Route path="/insights" element={<Insights />} />
+          {placeholders.map(([path, title]) => (
+            <Route key={path} path={path} element={<Placeholder title={title} />} />
+          ))}
         </Route>
       </Routes>
     </BrowserRouter>
