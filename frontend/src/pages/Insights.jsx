@@ -79,6 +79,7 @@ export default function Insights() {
     const countries = useFetch('/countries')
     const returns = useFetch('/returns/products?n=15')
     const heat = useFetch('/trends/weekday-hour')
+    const rep = useFetch('/customers/repeat')
     const topChart = top.data
         ? { ...top, data: { ...top.data, products: top.data.products.slice(0, 15) } }
         : top
@@ -226,6 +227,52 @@ export default function Insights() {
                     )
                 }
             </Card >
+            <Card title="Repeat vs one-time customers">
+                {rep.loading && <Loading />}
+                {rep.error && <ErrorBox message={rep.error} />}
+                {rep.data && rep.data.data_status === 'insufficient' && (
+                    <ErrorBox message="No customer data." />
+                )}
+                {rep.data && rep.data.data_status !== 'insufficient' && (
+                    <>
+                        <div style={{ width: '100%', height: 300 }}>
+                            <ResponsiveContainer>
+                                <BarChart data={rep.data.orders_per_customer}>
+                                    <CartesianGrid strokeDasharray="3 3" />
+                                    <XAxis dataKey="orders" label={{ value: 'Orders per customer', position: 'insideBottom', offset: -2 }} />
+                                    <YAxis />
+                                    <Tooltip />
+                                    <Bar dataKey="customers" fill="#7c3aed" />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </div>
+                        <p className="text-sm text-gray-700 mt-3">
+                            {rep.data.repeat_customers.toLocaleString('en-GB')} of {rep.data.customers.toLocaleString('en-GB')} customers ({(rep.data.repeat_share * 100).toFixed(1)}%) ordered more than once. Only rows with a customer ID are counted, so about a fifth of rows are left out of this chart.
+                        </p>
+                    </>
+                )}
+            </Card>
+
+            <Card title="Order value distribution">
+                {rep.data && rep.data.data_status !== 'insufficient' && (
+                    <>
+                        <div style={{ width: '100%', height: 300 }}>
+                            <ResponsiveContainer>
+                                <BarChart data={rep.data.order_value_distribution}>
+                                    <CartesianGrid strokeDasharray="3 3" />
+                                    <XAxis dataKey="bin" tick={{ fontSize: 10 }} />
+                                    <YAxis />
+                                    <Tooltip />
+                                    <Bar dataKey="invoices" fill="#0891b2" />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </div>
+                        <p className="text-sm text-gray-700 mt-3">
+                            Most invoices fall between £200 and £500; a small number of very large orders (£10,000 and above) stretch the top end. Bins cover all sale invoices, including those without a customer ID.
+                        </p>
+                    </>
+                )}
+            </Card>
         </div>
     )
 }
