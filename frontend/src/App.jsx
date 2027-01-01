@@ -1,10 +1,28 @@
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import Layout from './components/Layout'
+import Placeholder from './components/Placeholder'
+
+const pages = [
+  ['/', 'Overview'],
+  ['/explore', 'Explore Data'],
+  ['/insights', 'EDA and Insights'],
+  ['/products', 'Products'],
+  ['/watchlist', 'Watchlist and Report'],
+  ['/predictions', 'Predictions'],
+  ['/assistant', 'AI Assistant'],
+  ['/about', 'About and Methodology'],
+]
+
 export default function App() {
   return (
-    <div className="p-6">
-      <h1 className="text-3xl font-bold text-blue-600">StockPulse Lite</h1>
-      <p className="mt-2 text-gray-600">
-        API: {import.meta.env.VITE_API_URL}
-      </p>
-    </div>
+    <BrowserRouter>
+      <Routes>
+        <Route element={<Layout />}>
+          {pages.map(([path, title]) => (
+            <Route key={path} path={path} element={<Placeholder title={title} />} />
+          ))}
+        </Route>
+      </Routes>
+    </BrowserRouter>
   )
 }
