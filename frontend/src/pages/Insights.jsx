@@ -1,396 +1,278 @@
-
-import {
-    ResponsiveContainer,
-    LineChart,
-    Line,
-    BarChart,
-    Bar,
-    PieChart,
-    Pie,
-    Cell,
-    XAxis,
-    YAxis,
-    CartesianGrid,
-    Tooltip,
-    Legend,
-} from 'recharts'
-
 import useFetch from '../hooks/useFetch'
-import Card from '../components/Card'
 import Loading from '../components/Loading'
 import ErrorBox from '../components/ErrorBox'
+import Card from '../components/Card'
+import {
+    LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, Legend,
+    CartesianGrid, ResponsiveContainer,
+} from 'recharts'
 
-const DATE_TO = '2011-11-30'
+const money = (n) =>
+    Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-const money = (value) =>
-    `£${Number(value || 0).toLocaleString('en-GB', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-    })}`
+function Section({ title, state, finding, children }) {
+    return (
+        <Card title={title}>
+            {state.loading && <Loading />}
+            {state.error && <ErrorBox message={state.error} />}
+            {state.data && state.data.data_status === 'insufficient' && (
+                <ErrorBox message="Not enough data for this chart." />
+            )}
+            {state.data && state.data.data_status !== 'insufficient' && (
+                <>
+                    <div style={{ width: '100%', height: 300 }}>
+                        <ResponsiveContainer>{children}</ResponsiveContainer>
+                    </div>
+                    <p className="text-sm text-gray-700 mt-3">{finding(state.data)}</p>
+                </>
+            )}
+        </Card>
+    )
+}
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const HOURS = Array.from({ length: 14 }, (_, i) => i + 7)
 
-const number = (value) =>
-    Number(value || 0).toLocaleString('en-GB')
-
-const percent = (value) =>
-    `${(Number(value || 0) * 100).toFixed(2)}%`
-
-function ChartState({ loading, error, status, data, children }) {
-    if (loading) return <Loading />
-    if (error) return <ErrorBox message={error} />
-    if (status === 'insufficient' || !data?.length) {
-        return (
-            <p className="text-gray-500 py-8 text-center">
-                Insufficient data available for this analysis.
-            </p>
-        )
-    }
-    return children
+function Heatmap({ cells }) {
+    const lookup = {}
+    let max = 0
+    cells.forEach((c) => {
+        lookup[c.weekday + '-' + c.hour] = c.orders
+        if (c.orders > max) max = c.orders
+    })
+    return (
+        <div className="overflow-x-auto">
+            <table className="text-xs">
+                <thead>
+                    <tr>
+                        <th className="p-1"></th>
+                        {HOURS.map((h) => <th key={h} className="p-1 font-normal">{h}</th>)}
+                    </tr>
+                </thead>
+                <tbody>
+                    {DAYS.map((d) => (
+                        <tr key={d}>
+                            <td className="p-1 pr-2 whitespace-nowrap">{d}</td>
+                            {HOURS.map((h) => {
+                                const v = lookup[d + '-' + h] || 0
+                                return (
+                                    <td
+                                        key={h}
+                                        title={`${d} ${h}:00, ${v} orders`}
+                                        className="w-8 h-8 text-center"
+                                        style={{ backgroundColor: `rgba(37, 99, 235, ${max ? v / max : 0})` }}
+                                    >
+                                        {v > 0 ? v : ''}
+                                    </td>
+                                )
+                            })}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    )
 }
 
 export default function Insights() {
-    const monthly = useFetch(`/trends/monthly?date_to=${DATE_TO}`)
-    const topProducts = useFetch(
-        `/products/top?n=10&by=revenue&date_to=${DATE_TO}`
-    )
-    const countries = useFetch(`/countries?date_to=${DATE_TO}`)
-    const customers = useFetch(`/customers/repeat?date_to=${DATE_TO}`)
-    const returns = useFetch(
-        `/returns/products?n=10&date_to=${DATE_TO}`
-    )
+    const trend = useFetch('/trends/monthly')
+    const top = useFetch('/products/top?n=100&date_to=2011-11-30')
+    const countries = useFetch('/countries')
+    const returns = useFetch('/returns/products?n=15')
+    const heat = useFetch('/trends/weekday-hour')
+    const rep = useFetch('/customers/repeat')
+    const topChart = top.data
+        ? { ...top, data: { ...top.data, products: top.data.products.slice(0, 15) } }
+        : top
 
-    const monthlyData = monthly.data?.months || []
-    const productData = topProducts.data?.products || []
-    const countryData = (countries.data?.countries || []).slice(0, 10)
-    const returnData = returns.data?.products || []
-
-    const customerData = customers.data
-        ? [
-              {
-                  name: 'Repeat Customers',
-                  value: customers.data.repeat_customers,
-              },
-              {
-                  name: 'One-time Customers',
-                  value: customers.data.one_time_customers,
-              },
-          ]
-        : []
-
-    const orderValueData = customers.data?.order_value_distribution || []
+    const pareto = top.data
+        ? {
+            ...top,
+            data: {
+                ...top.data,
+                points: top.data.products.map((p, i, arr) => ({
+                    rank: i + 1,
+                    cumulative: arr.slice(0, i + 1).reduce((s, x) => s + x.share, 0) * 100,
+                })),
+            },
+        }
+        : top
 
     return (
-        <div className="max-w-6xl mx-auto p-4">
-            <h1 className="text-2xl font-bold mb-2">
-                EDA and Insights
-            </h1>
+        <div>
+            <h1 className="text-2xl font-bold mb-4">EDA and Insights</h1>
 
-            <p className="text-gray-600 mb-6">
-                Explore sales trends, product performance, customer
-                behaviour, country revenue and returns using the
-                retail transaction dataset.
-            </p>
+            <Section
+                title="Monthly gross and net revenue"
+                state={trend}
+                finding={(d) => {
+                    const best = d.months.reduce((a, b) => (b.gross_revenue > a.gross_revenue ? b : a))
+                    const worst = d.months.reduce((a, b) => (b.gross_revenue < a.gross_revenue ? b : a))
+                    return `Revenue peaks in ${best.year_month} (£${money(best.gross_revenue)} gross) and is lowest in ${worst.year_month} (£${money(worst.gross_revenue)}). December 2011 is excluded because the data ends on 9 December.`
+                }}
+            >
+                {trend.data && (
+                    <LineChart data={trend.data.months}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="year_month" tick={{ fontSize: 10 }} />
+                        <YAxis tickFormatter={(v) => (v / 1000000).toFixed(1) + 'M'} />
+                        <Tooltip formatter={(v) => '£' + money(v)} />
+                        <Legend />
+                        <Line type="monotone" dataKey="gross_revenue" name="Gross" stroke="#2563eb" dot={false} />
+                        <Line type="monotone" dataKey="net_revenue" name="Net" stroke="#16a34a" dot={false} />
+                    </LineChart>
+                )}
+            </Section>
 
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-6 text-sm text-blue-800">
-                Analysis period ends on 30 November 2011.
-                All charts use actual backend API data.
-            </div>
+            <Section
+                title="Top 15 products by revenue"
+                state={topChart}
+                finding={(d) => {
+                    const p = d.products[0]
+                    const s15 = d.products.reduce((s, x) => s + x.share, 0) * 100
+                    return `${p.description} leads with £${money(p.revenue)}. The top 15 products together hold ${s15.toFixed(1)}% of revenue.`
+                }}
+            >
+                {topChart.data && (
+                    <BarChart data={topChart.data.products} layout="vertical" margin={{ left: 20 }}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis type="number" tickFormatter={(v) => (v / 1000).toFixed(0) + 'k'} />
+                        <YAxis type="category" dataKey="stock_code" width={70} tick={{ fontSize: 10 }} />
+                        <Tooltip formatter={(v) => '£' + money(v)} />
+                        <Bar dataKey="revenue" fill="#2563eb" />
+                    </BarChart>
+                )}
+            </Section>
 
-            <Card title="Monthly Revenue Trend">
-                <p className="text-sm text-gray-500 mb-4">
-                    Monthly gross revenue, refunded value and net revenue.
-                </p>
+            <Section
+                title="Revenue concentration (top 100 products)"
+                state={pareto}
+                finding={(d) => {
+                    const at = (n) => d.points[n - 1].cumulative.toFixed(1)
+                    return `The top 10 products hold ${at(10)}% of revenue and the top 100 hold ${at(100)}%. Revenue is spread widely: no single product exceeds a few percent.`
+                }}
+            >
+                {pareto.data && (
+                    <LineChart data={pareto.data.points}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="rank" label={{ value: 'Product rank', position: 'insideBottom', offset: -2 }} />
+                        <YAxis tickFormatter={(v) => v + '%'} />
+                        <Tooltip formatter={(v) => Number(v).toFixed(1) + '%'} />
+                        <Line type="monotone" dataKey="cumulative" stroke="#dc2626" dot={false} />
+                    </LineChart>
+                )}
+            </Section>
 
-                <ChartState
-                    loading={monthly.loading}
-                    error={monthly.error}
-                    status={monthly.data?.data_status}
-                    data={monthlyData}
-                >
-                    <ResponsiveContainer width="100%" height={300}>
-                        <LineChart data={monthlyData}>
-                            <CartesianGrid strokeDasharray="3 3" />
-                            <XAxis
-                                dataKey="year_month"
-                                tick={{ fontSize: 11 }}
-                            />
-                            <YAxis
-                                tickFormatter={(v) => `£${(v / 1000).toFixed(0)}k`}
-                                tick={{ fontSize: 11 }}
-                            />
-                            <Tooltip
-                                formatter={(value) => money(value)}
-                            />
-                            <Legend />
-                            <Line
-                                type="monotone"
-                                dataKey="gross_revenue"
-                                name="Gross Revenue"
-                                stroke="#2563eb"
-                                strokeWidth={2}
-                                dot={false}
-                            />
-                            <Line
-                                type="monotone"
-                                dataKey="refunded_value"
-                                name="Refunded Value"
-                                stroke="#dc2626"
-                                strokeWidth={2}
-                                dot={false}
-                            />
-                            <Line
-                                type="monotone"
-                                dataKey="net_revenue"
-                                name="Net Revenue"
-                                stroke="#16a34a"
-                                strokeWidth={2}
-                                dot={false}
-                            />
-                        </LineChart>
-                    </ResponsiveContainer>
-                </ChartState>
-            </Card>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <Card title="Top 10 Products by Revenue">
-                    <p className="text-sm text-gray-500 mb-4">
-                        Products generating the highest gross revenue.
-                    </p>
-
-                    <ChartState
-                        loading={topProducts.loading}
-                        error={topProducts.error}
-                        status={topProducts.data?.data_status}
-                        data={productData}
+            <Section
+                title="Revenue by country (excluding the UK)"
+                state={
+                    countries.data
+                        ? { ...countries, data: { ...countries.data, countries: countries.data.countries.filter((c) => c.country !== 'United Kingdom').slice(0, 10) } }
+                        : countries
+                }
+                finding={() => {
+                    const all = countries.data.countries
+                    const uk = all.find((c) => c.country === 'United Kingdom')
+                    return `The UK alone accounts for ${(uk.share * 100).toFixed(1)}% of gross revenue. Among the other countries, ${all[1].country} is the largest.`
+                }}
+            >
+                {countries.data && (
+                    <BarChart
+                        data={countries.data.countries.filter((c) => c.country !== 'United Kingdom').slice(0, 10)}
+                        layout="vertical"
+                        margin={{ left: 40 }}
                     >
-                        <ResponsiveContainer width="100%" height={300}>
-                            <BarChart
-                                data={productData}
-                                layout="vertical"
-                                margin={{ left: 10, right: 20 }}
-                            >
-                                <CartesianGrid strokeDasharray="3 3" />
-                                <XAxis
-                                    type="number"
-                                    tickFormatter={(v) => `£${(v / 1000).toFixed(0)}k`}
-                                />
-                                <YAxis
-                                    type="category"
-                                    dataKey="stock_code"
-                                    width={65}
-                                    tick={{ fontSize: 11 }}
-                                />
-                                <Tooltip
-                                    formatter={(value) => money(value)}
-                                    labelFormatter={(label) => {
-                                        const product = productData.find(
-                                            (p) => p.stock_code === label
-                                        )
-                                        return product
-                                            ? `${label} - ${product.description}`
-                                            : label
-                                    }}
-                                />
-                                <Bar
-                                    dataKey="revenue"
-                                    name="Revenue"
-                                    fill="#2563eb"
-                                />
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </ChartState>
-                </Card>
-
-                <Card title="Revenue by Country">
-                    <p className="text-sm text-gray-500 mb-4">
-                        Top 10 countries ranked by gross revenue.
-                    </p>
-
-                    <ChartState
-                        loading={countries.loading}
-                        error={countries.error}
-                        status={countries.data?.data_status}
-                        data={countryData}
-                    >
-                        <ResponsiveContainer width="100%" height={300}>
-                            <BarChart
-                                data={countryData}
-                                margin={{ bottom: 35 }}
-                            >
-                                <CartesianGrid strokeDasharray="3 3" />
-                                <XAxis
-                                    dataKey="country"
-                                    angle={-35}
-                                    textAnchor="end"
-                                    interval={0}
-                                    tick={{ fontSize: 10 }}
-                                />
-                                <YAxis
-                                    tickFormatter={(v) => `£${(v / 1000000).toFixed(1)}m`}
-                                    tick={{ fontSize: 11 }}
-                                />
-                                <Tooltip
-                                    formatter={(value) => money(value)}
-                                />
-                                <Bar
-                                    dataKey="gross_revenue"
-                                    name="Gross Revenue"
-                                    fill="#0891b2"
-                                />
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </ChartState>
-                </Card>
-
-                <Card title="Customer Behaviour">
-                    <p className="text-sm text-gray-500 mb-4">
-                        Comparison of repeat and one-time customers.
-                    </p>
-
-                    {customers.loading ? (
-                        <Loading />
-                    ) : customers.error ? (
-                        <ErrorBox message={customers.error} />
-                    ) : customers.data?.data_status === 'insufficient' ? (
-                        <p className="text-gray-500 py-8 text-center">
-                            Insufficient customer data available.
-                        </p>
-                    ) : (
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis type="number" tickFormatter={(v) => (v / 1000).toFixed(0) + 'k'} />
+                        <YAxis type="category" dataKey="country" width={100} tick={{ fontSize: 11 }} />
+                        <Tooltip formatter={(v) => '£' + money(v)} />
+                        <Bar dataKey="gross_revenue" fill="#2563eb" />
+                    </BarChart>
+                )}
+            </Section>
+            <Section
+                title="Top 15 products by Cancelled/Returned rate"
+                state={returns}
+                finding={(d) => {
+                    const p = d.products[0]
+                    return `${p.description} has the highest rate (${(p.return_rate * 100).toFixed(1)}% of units sold). Only products with at least 50 units sold and 3 active months are ranked; ${d.products_excluded_insufficient} products were excluded. Cancelled and returned items cannot be told apart in this dataset.`
+                }}
+            >
+                {returns.data && (
+                    <BarChart data={returns.data.products} layout="vertical" margin={{ left: 20 }}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis type="number" tickFormatter={(v) => (v * 100).toFixed(0) + '%'} />
+                        <YAxis type="category" dataKey="stock_code" width={70} tick={{ fontSize: 10 }} />
+                        <Tooltip formatter={(v) => (v * 100).toFixed(1) + '%'} />
+                        <Bar dataKey="return_rate" fill="#dc2626" />
+                    </BarChart>
+                )}
+            </Section>
+            < Card title="Orders by weekday and hour" >
+                {heat.loading && <Loading />}
+                {heat.error && <ErrorBox message={heat.error} />}
+                {
+                    heat.data && heat.data.data_status === 'insufficient' && (
+                        <ErrorBox message="No data for the heatmap." />
+                    )
+                }
+                {
+                    heat.data && heat.data.data_status !== 'insufficient' && (
                         <>
-                            <ResponsiveContainer width="100%" height={250}>
-                                <PieChart>
-                                    <Pie
-                                        data={customerData}
-                                        dataKey="value"
-                                        nameKey="name"
-                                        cx="50%"
-                                        cy="50%"
-                                        outerRadius={85}
-                                        label={({ name, percent: p }) =>
-                                            `${name}: ${(p * 100).toFixed(1)}%`
-                                        }
-                                    >
-                                        <Cell fill="#2563eb" />
-                                        <Cell fill="#f59e0b" />
-                                    </Pie>
-                                    <Tooltip
-                                        formatter={(value) => number(value)}
-                                    />
-                                    <Legend />
-                                </PieChart>
-                            </ResponsiveContainer>
-
-                            <div className="grid grid-cols-2 gap-3 mt-3">
-                                <div className="bg-gray-50 rounded p-3">
-                                    <p className="text-sm text-gray-500">
-                                        Total Customers
-                                    </p>
-                                    <p className="text-xl font-bold">
-                                        {number(customers.data.customers)}
-                                    </p>
-                                </div>
-
-                                <div className="bg-gray-50 rounded p-3">
-                                    <p className="text-sm text-gray-500">
-                                        Repeat Customer Share
-                                    </p>
-                                    <p className="text-xl font-bold">
-                                        {percent(customers.data.repeat_share)}
-                                    </p>
-                                </div>
-                            </div>
+                            <Heatmap cells={heat.data.cells} />
+                            <p className="text-sm text-gray-700 mt-3">
+                                Darker cells mean more orders. Trading is busiest around midday on weekdays.
+                                {!heat.data.cells.some((c) => c.weekday === 'Saturday') && ' There are no orders on Saturday.'}
+                            </p>
                         </>
-                    )}
-                </Card>
-
-                <Card title="Order Value Distribution">
-                    <p className="text-sm text-gray-500 mb-4">
-                        Number of invoices in each order-value range.
-                    </p>
-
-                    <ChartState
-                        loading={customers.loading}
-                        error={customers.error}
-                        status={customers.data?.data_status}
-                        data={orderValueData}
-                    >
-                        <ResponsiveContainer width="100%" height={300}>
-                            <BarChart data={orderValueData}>
-                                <CartesianGrid strokeDasharray="3 3" />
-                                <XAxis
-                                    dataKey="bin"
-                                    tick={{ fontSize: 11 }}
-                                />
-                                <YAxis />
-                                <Tooltip
-                                    formatter={(value) => number(value)}
-                                />
-                                <Bar
-                                    dataKey="invoices"
-                                    name="Invoices"
-                                    fill="#7c3aed"
-                                />
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </ChartState>
-                </Card>
-            </div>
-
-            <Card title="Products with Highest Return Rate">
-                <p className="text-sm text-gray-500 mb-4">
-                    Products ranked by returned units divided by sold units.
-                    Only products with at least 50 units sold and 3 active
-                    months are included.
-                </p>
-
-                <ChartState
-                    loading={returns.loading}
-                    error={returns.error}
-                    status={returns.data?.data_status}
-                    data={returnData}
-                >
-                    <ResponsiveContainer width="100%" height={300}>
-                        <BarChart
-                            data={returnData}
-                            layout="vertical"
-                            margin={{ left: 10, right: 25 }}
-                        >
-                            <CartesianGrid strokeDasharray="3 3" />
-                            <XAxis
-                                type="number"
-                                tickFormatter={(v) => `${(v * 100).toFixed(0)}%`}
-                            />
-                            <YAxis
-                                type="category"
-                                dataKey="stock_code"
-                                width={65}
-                                tick={{ fontSize: 11 }}
-                            />
-                            <Tooltip
-                                formatter={(value) => percent(value)}
-                                labelFormatter={(label) => {
-                                    const product = returnData.find(
-                                        (p) => p.stock_code === label
-                                    )
-                                    return product
-                                        ? `${label} - ${product.description}`
-                                        : label
-                                }}
-                            />
-                            <Bar
-                                dataKey="return_rate"
-                                name="Return Rate"
-                                fill="#dc2626"
-                            />
-                        </BarChart>
-                    </ResponsiveContainer>
-                </ChartState>
+                    )
+                }
+            </Card >
+            <Card title="Repeat vs one-time customers">
+                {rep.loading && <Loading />}
+                {rep.error && <ErrorBox message={rep.error} />}
+                {rep.data && rep.data.data_status === 'insufficient' && (
+                    <ErrorBox message="No customer data." />
+                )}
+                {rep.data && rep.data.data_status !== 'insufficient' && (
+                    <>
+                        <div style={{ width: '100%', height: 300 }}>
+                            <ResponsiveContainer>
+                                <BarChart data={rep.data.orders_per_customer}>
+                                    <CartesianGrid strokeDasharray="3 3" />
+                                    <XAxis dataKey="orders" label={{ value: 'Orders per customer', position: 'insideBottom', offset: -2 }} />
+                                    <YAxis />
+                                    <Tooltip />
+                                    <Bar dataKey="customers" fill="#7c3aed" />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </div>
+                        <p className="text-sm text-gray-700 mt-3">
+                            {rep.data.repeat_customers.toLocaleString('en-GB')} of {rep.data.customers.toLocaleString('en-GB')} customers ({(rep.data.repeat_share * 100).toFixed(1)}%) ordered more than once. Only rows with a customer ID are counted, so about a fifth of rows are left out of this chart.
+                        </p>
+                    </>
+                )}
             </Card>
 
-            <p className="text-xs text-gray-500 mt-4">
-                Note: Cancelled and returned transactions are grouped
-                together in the source dataset. Their individual reasons
-                cannot be identified.
-            </p>
+            <Card title="Order value distribution">
+                {rep.data && rep.data.data_status !== 'insufficient' && (
+                    <>
+                        <div style={{ width: '100%', height: 300 }}>
+                            <ResponsiveContainer>
+                                <BarChart data={rep.data.order_value_distribution}>
+                                    <CartesianGrid strokeDasharray="3 3" />
+                                    <XAxis dataKey="bin" tick={{ fontSize: 10 }} />
+                                    <YAxis />
+                                    <Tooltip />
+                                    <Bar dataKey="invoices" fill="#0891b2" />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </div>
+                        <p className="text-sm text-gray-700 mt-3">
+                            Most invoices fall between £200 and £500; a small number of very large orders (£10,000 and above) stretch the top end. Bins cover all sale invoices, including those without a customer ID.
+                        </p>
+                    </>
+                )}
+            </Card>
         </div>
     )
 }
