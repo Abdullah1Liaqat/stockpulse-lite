@@ -4,9 +4,9 @@ import Placeholder from './components/Placeholder'
 import Overview from './pages/Overview'
 import Explore from './pages/Explore'
 import Insights from './pages/Insights'
+import Products from './pages/Products'
 
 const placeholders = [
-  ['/products', 'Products'],
   ['/watchlist', 'Watchlist and Report'],
   ['/predictions', 'Predictions'],
   ['/assistant', 'AI Assistant'],
@@ -21,6 +21,7 @@ export default function App() {
           <Route path="/" element={<Overview />} />
           <Route path="/explore" element={<Explore />} />
           <Route path="/insights" element={<Insights />} />
+          <Route path="/products" element={<Products />} />
           {placeholders.map(([path, title]) => (
             <Route key={path} path={path} element={<Placeholder title={title} />} />
           ))}
