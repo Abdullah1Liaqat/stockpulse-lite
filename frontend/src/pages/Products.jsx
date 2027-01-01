@@ -3,6 +3,7 @@ import useFetch from '../hooks/useFetch'
 import Loading from '../components/Loading'
 import ErrorBox from '../components/ErrorBox'
 import Card from '../components/Card'
+import { apiPost } from '../lib/api'
 import {
     LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer,
 } from 'recharts'
@@ -10,7 +11,51 @@ import {
 const money = (n) =>
     Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const num = (n) => Number(n).toLocaleString('en-GB')
+function Forecast({ code }) {
+    const wl = useFetch('/watchlist?limit=1000')
+    const [result, setResult] = useState(null)
+    const [err, setErr] = useState(null)
+    const [busy, setBusy] = useState(false)
 
+    const run = () => {
+        setBusy(true)
+        setErr(null)
+        apiPost('/predict', { stock_code: code })
+            .then(setResult)
+            .catch((e) => setErr(e.message))
+            .finally(() => setBusy(false))
+    }
+
+    const flagged = wl.data && wl.data.products.find((p) => p.stock_code === code)
+
+    return (
+        <>
+            <Card title="Watchlist">
+                {wl.loading && <Loading />}
+                {wl.error && <ErrorBox message={wl.error} />}
+                {wl.data && (flagged
+                    ? <p className="text-sm text-amber-700">{flagged.reason}</p>
+                    : <p className="text-sm">Not on the watchlist.</p>)}
+            </Card>
+            <Card title="Forecast for Dec 2011">
+                <button className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:opacity-50" disabled={busy} onClick={run}>
+                    {busy ? 'Calculating...' : 'Show forecast'}
+                </button>
+                {err && <ErrorBox message={err} />}
+                {result && result.data_status === 'insufficient' && (
+                    <p className="text-sm mt-3">{result.message}</p>
+                )}
+                {result && result.data_status === 'ok' && (
+                    <div className="grid grid-cols-2 gap-3 text-sm mt-3">
+                        <div><p className="text-gray-500">Model estimate</p><p className="font-semibold">£{money(result.estimate)}</p></div>
+                        <div><p className="text-gray-500">Naive baseline (Nov 2011)</p><p className="font-semibold">£{money(result.naive_baseline)}</p></div>
+                    </div>
+                )}
+                {result && <p className="text-xs text-gray-500 mt-3">{result.limitation}</p>}
+            </Card>
+        </>
+    )
+}
 function ProductDetail({ code }) {
     const { data, loading, error } = useFetch('/products/' + encodeURIComponent(code))
     if (loading) return <Loading />
@@ -36,6 +81,7 @@ function ProductDetail({ code }) {
                 )}
             </Card>
             <Card title="Monthly revenue">
+                <Forecast key={code} code={code} />
                 <div style={{ width: '100%', height: 300 }}>
                     <ResponsiveContainer>
                         <LineChart data={data.monthly_history}>
