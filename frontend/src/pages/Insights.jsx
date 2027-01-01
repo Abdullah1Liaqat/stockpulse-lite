@@ -33,7 +33,8 @@ function Section({ title, state, finding, children }) {
 export default function Insights() {
     const trend = useFetch('/trends/monthly')
     const top = useFetch('/products/top?n=100&date_to=2011-11-30')
-
+    const countries = useFetch('/countries')
+    const returns = useFetch('/returns/products?n=15')
     const topChart = top.data
         ? { ...top, data: { ...top.data, products: top.data.products.slice(0, 15) } }
         : top
@@ -113,6 +114,52 @@ export default function Insights() {
                         <Tooltip formatter={(v) => Number(v).toFixed(1) + '%'} />
                         <Line type="monotone" dataKey="cumulative" stroke="#dc2626" dot={false} />
                     </LineChart>
+                )}
+            </Section>
+
+            <Section
+                title="Revenue by country (excluding the UK)"
+                state={
+                    countries.data
+                        ? { ...countries, data: { ...countries.data, countries: countries.data.countries.filter((c) => c.country !== 'United Kingdom').slice(0, 10) } }
+                        : countries
+                }
+                finding={() => {
+                    const all = countries.data.countries
+                    const uk = all.find((c) => c.country === 'United Kingdom')
+                    return `The UK alone accounts for ${(uk.share * 100).toFixed(1)}% of gross revenue. Among the other countries, ${all[1].country} is the largest.`
+                }}
+            >
+                {countries.data && (
+                    <BarChart
+                        data={countries.data.countries.filter((c) => c.country !== 'United Kingdom').slice(0, 10)}
+                        layout="vertical"
+                        margin={{ left: 40 }}
+                    >
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis type="number" tickFormatter={(v) => (v / 1000).toFixed(0) + 'k'} />
+                        <YAxis type="category" dataKey="country" width={100} tick={{ fontSize: 11 }} />
+                        <Tooltip formatter={(v) => '£' + money(v)} />
+                        <Bar dataKey="gross_revenue" fill="#2563eb" />
+                    </BarChart>
+                )}
+            </Section>
+            <Section
+                title="Top 15 products by Cancelled/Returned rate"
+                state={returns}
+                finding={(d) => {
+                    const p = d.products[0]
+                    return `${p.description} has the highest rate (${(p.return_rate * 100).toFixed(1)}% of units sold). Only products with at least 50 units sold and 3 active months are ranked; ${d.products_excluded_insufficient} products were excluded. Cancelled and returned items cannot be told apart in this dataset.`
+                }}
+            >
+                {returns.data && (
+                    <BarChart data={returns.data.products} layout="vertical" margin={{ left: 20 }}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis type="number" tickFormatter={(v) => (v * 100).toFixed(0) + '%'} />
+                        <YAxis type="category" dataKey="stock_code" width={70} tick={{ fontSize: 10 }} />
+                        <Tooltip formatter={(v) => (v * 100).toFixed(1) + '%'} />
+                        <Bar dataKey="return_rate" fill="#dc2626" />
+                    </BarChart>
                 )}
             </Section>
         </div>
