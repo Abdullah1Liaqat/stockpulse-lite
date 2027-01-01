@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Layout from './components/Layout'
 import Placeholder from './components/Placeholder'
 import Overview from './pages/Overview'
+import Explore from './pages/Explore'
 
 const pages = [
   ['/', 'Overview'],
@@ -20,9 +21,12 @@ export default function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route path="/" element={<Overview />} />
-          {pages.filter(([p]) => p !== '/').map(([path, title]) => (
-            <Route key={path} path={path} element={<Placeholder title={title} />} />
-          ))}
+          <Route path="/explore" element={<Explore />} />
+          {pages
+            .filter(([p]) => p !== '/' && p !== '/explore')
+            .map(([path, title]) => (
+              <Route key={path} path={path} element={<Placeholder title={title} />} />
+            ))}
         </Route>
       </Routes>
     </BrowserRouter>
