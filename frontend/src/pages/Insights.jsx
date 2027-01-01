@@ -29,12 +29,56 @@ function Section({ title, state, finding, children }) {
         </Card>
     )
 }
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const HOURS = Array.from({ length: 14 }, (_, i) => i + 7)
+
+function Heatmap({ cells }) {
+    const lookup = {}
+    let max = 0
+    cells.forEach((c) => {
+        lookup[c.weekday + '-' + c.hour] = c.orders
+        if (c.orders > max) max = c.orders
+    })
+    return (
+        <div className="overflow-x-auto">
+            <table className="text-xs">
+                <thead>
+                    <tr>
+                        <th className="p-1"></th>
+                        {HOURS.map((h) => <th key={h} className="p-1 font-normal">{h}</th>)}
+                    </tr>
+                </thead>
+                <tbody>
+                    {DAYS.map((d) => (
+                        <tr key={d}>
+                            <td className="p-1 pr-2 whitespace-nowrap">{d}</td>
+                            {HOURS.map((h) => {
+                                const v = lookup[d + '-' + h] || 0
+                                return (
+                                    <td
+                                        key={h}
+                                        title={`${d} ${h}:00, ${v} orders`}
+                                        className="w-8 h-8 text-center"
+                                        style={{ backgroundColor: `rgba(37, 99, 235, ${max ? v / max : 0})` }}
+                                    >
+                                        {v > 0 ? v : ''}
+                                    </td>
+                                )
+                            })}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    )
+}
 
 export default function Insights() {
     const trend = useFetch('/trends/monthly')
     const top = useFetch('/products/top?n=100&date_to=2011-11-30')
     const countries = useFetch('/countries')
     const returns = useFetch('/returns/products?n=15')
+    const heat = useFetch('/trends/weekday-hour')
     const topChart = top.data
         ? { ...top, data: { ...top.data, products: top.data.products.slice(0, 15) } }
         : top
@@ -162,6 +206,26 @@ export default function Insights() {
                     </BarChart>
                 )}
             </Section>
+            < Card title="Orders by weekday and hour" >
+                {heat.loading && <Loading />}
+                {heat.error && <ErrorBox message={heat.error} />}
+                {
+                    heat.data && heat.data.data_status === 'insufficient' && (
+                        <ErrorBox message="No data for the heatmap." />
+                    )
+                }
+                {
+                    heat.data && heat.data.data_status !== 'insufficient' && (
+                        <>
+                            <Heatmap cells={heat.data.cells} />
+                            <p className="text-sm text-gray-700 mt-3">
+                                Darker cells mean more orders. Trading is busiest around midday on weekdays.
+                                {!heat.data.cells.some((c) => c.weekday === 'Saturday') && ' There are no orders on Saturday.'}
+                            </p>
+                        </>
+                    )
+                }
+            </Card >
         </div>
     )
 }
