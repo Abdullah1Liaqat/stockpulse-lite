@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Layout from './components/Layout'
+import Landing from './pages/Landing'
 import Overview from './pages/Overview'
 import Explore from './pages/Explore'
 import Insights from './pages/Insights'
@@ -13,8 +14,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/" element={<Landing />} />
         <Route element={<Layout />}>
-          <Route path="/" element={<Overview />} />
+          <Route path="/overview" element={<Overview />} />
           <Route path="/explore" element={<Explore />} />
           <Route path="/insights" element={<Insights />} />
           <Route path="/products" element={<Products />} />
