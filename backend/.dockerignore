@@ -1,0 +1,14 @@
+.git
+.env
+**/.venv
+**/__pycache__
+**/*.pyc
+**/node_modules
+frontend
+notebooks
+docs
+knowledge
+backend/tests
+data/raw
+data/processed/transactions.db
+data/processed/*.csv
