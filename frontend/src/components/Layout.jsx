@@ -12,12 +12,12 @@ const links = [
 ]
 
 const focus =
-    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt'
+    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
 
 export default function Layout() {
     return (
         <div className="min-h-screen bg-paper font-body text-ink">
-            <header className="sticky top-0 z-20 border-b border-line bg-paper/90 backdrop-blur">
+            <header className="sticky top-0 z-20 border-b border-white/15 bg-[#315f45] text-white">
                 <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-3">
                     <Link to="/" className={`font-display text-xl font-bold ${focus}`}>
                         StockPulse Lite
@@ -30,8 +30,8 @@ export default function Layout() {
                                 className={({ isActive }) =>
                                     `whitespace-nowrap rounded-md px-3 py-1.5 text-base font-semibold ${focus} ` +
                                     (isActive
-                                        ? 'bg-ink text-white'
-                                        : 'text-ink/70 hover:bg-line/60 hover:text-ink')
+                                        ? 'bg-marigold text-[#315f45]'
+                                        : 'text-white/80 hover:bg-white/10 hover:text-white')
                                 }
                             >
                                 {label}
