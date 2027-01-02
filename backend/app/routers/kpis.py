@@ -5,10 +5,16 @@ from app.services.filters import build_where
 
 router = APIRouter()
 
+_cache: dict = {}
+_CACHE_MAX = 200
+
 
 @router.get("/kpis")
 def kpis(date_from: str | None = None, date_to: str | None = None,
          country: str | None = None, product: str | None = None):
+    key = (date_from, date_to, country, product)
+    if key in _cache:
+        return _cache[key]
     where, params = build_where(date_from, date_to, country, product)
     row = query(
         "SELECT "
@@ -22,7 +28,7 @@ def kpis(date_from: str | None = None, date_to: str | None = None,
         params,
     )[0]
     gross, refunded, orders = row["gross"], row["refunded"], row["orders"]
-    return {
+    result = {
         "data_status": "ok" if orders > 0 else "insufficient",
         "gross_revenue": round(gross, 2),
         "refunded_value": round(refunded, 2),
@@ -32,3 +38,6 @@ def kpis(date_from: str | None = None, date_to: str | None = None,
         "average_order_value": round(gross / orders, 2) if orders else None,
         "active_customers": row["customers"],
     }
+    if len(_cache) < _CACHE_MAX:
+        _cache[key] = result
+    return result
